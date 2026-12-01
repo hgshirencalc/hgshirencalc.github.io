@@ -3473,7 +3473,7 @@ const TRAINER_AI_FLAGS_PK = {
         "Expert": 1,
         "StatusPriority": 0,
         "Risky": 0,
-        "DamagePriority": 0,
+        "DamagePriority": 1,
         "Healing": 1,
         "Weather": 1,
         "Harassment": 0,

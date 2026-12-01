@@ -16,7 +16,7 @@ const PARTY_ORDER_PK = {
     ],
     "Bug Catcher Wade #1": [
         "Sentret",
-        "Butterfree"
+        "Zubat"
     ],
     "Beauty Victoria": [
         "Sentret",
