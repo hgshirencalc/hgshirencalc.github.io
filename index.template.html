@@ -57,6 +57,7 @@
                 <input class="tab visually-hidden" type="radio" name="tab" id="dex" value="dex" /><label class="btn btn-mid" for="dex">Pok&eacute;dex</label>
                 <input class="tab visually-hidden" type="radio" name="tab" id="box" value="box" /><label class="btn btn-small btn-mid" for="box">Box</label>
                 <input class="tab visually-hidden" type="radio" name="tab" id="map" value="map" /><label class="btn btn-small btn-mid" for="map">Map</label>
+                <input class="tab visually-hidden" type="radio" name="tab" id="hp" value="hp" /><label class="btn btn-small btn-mid" for="hp">HP/SP</label>
                 <input class="tab visually-hidden" type="radio" name="tab" id="settings" value="settings" /><label class="btn btn-right" for="settings">Settings</label>
             </span>
         </div>
@@ -1535,6 +1536,98 @@
                 <div class="dupe-overlay"></div>
             </fieldset>
         </div>
+    </div>
+
+    <div class="wrapper hide" id="hp-wrapper">
+        <span class="title-text">HeartGold Shiren Damage Calculator</span>
+        <span class="update-text hide" title="Reload the page to get the latest changes!" onclick="location.reload()">(Update available!)</span>
+        <div class="settings" aria-label="Settings" role="region"></div>
+        <hr />
+        <style>
+            #hp-wrapper .hp-box{max-width:760px;margin:0 auto}
+            #hp-wrapper .hp-ivs{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;text-align:center}
+            #hp-wrapper .hp-ivs input{width:100%;box-sizing:border-box;text-align:center}
+            #hp-wrapper .hp-out{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px}
+            #hp-wrapper .hp-card{flex:1 1 240px;text-align:center;padding:8px}
+            #hp-wrapper .hp-big{font-size:1.6em;font-weight:bold}
+            #hp-wrapper table{width:100%;border-collapse:collapse;margin-top:8px}
+            #hp-wrapper td,#hp-wrapper th{padding:3px 6px;border-bottom:1px solid #8884;text-align:left}
+            #hp-wrapper .hp-ivs-cell{font-family:monospace;cursor:pointer}
+        </style>
+        <div class="hp-box">
+            <fieldset>
+                <legend align="center">IVs (0&ndash;31)</legend>
+                <div class="hp-ivs">
+                    <label>HP<input type="number" min="0" max="31" value="31" data-iv="0"></label>
+                    <label>Atk<input type="number" min="0" max="31" value="31" data-iv="1"></label>
+                    <label>Def<input type="number" min="0" max="31" value="31" data-iv="2"></label>
+                    <label>SpA<input type="number" min="0" max="31" value="31" data-iv="3"></label>
+                    <label>SpD<input type="number" min="0" max="31" value="31" data-iv="4"></label>
+                    <label>Spe<input type="number" min="0" max="31" value="31" data-iv="5"></label>
+                </div>
+                <div class="hp-out">
+                    <div class="hp-card"><div>Hidden Power</div><div class="hp-big" id="hp-hidden"></div><div>Power 60</div></div>
+                    <div class="hp-card"><div>Secret Power</div><div class="hp-big" id="hp-secret"></div><div>Power 60 (physical)</div></div>
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend align="center">Find IVs for a type</legend>
+                <label>Move
+                    <select id="hp-move"><option value="hidden">Hidden Power</option><option value="secret">Secret Power</option></select>
+                </label>
+                <label>Type <select id="hp-type"></select></label>
+                <table id="hp-table"></table>
+                <p style="font-size:.85em">Click a row to load those IVs. Uses the lowest IVs that give each type (odd = 1 bit set, even = 0), so Atk/Def/etc. stay as high as possible.</p>
+            </fieldset>
+        </div>
+        <script type="text/javascript">
+        (function () {
+            var TYPES = ["Fighting","Flying","Poison","Ground","Rock","Bug","Ghost","Steel","Fire","Water","Grass","Electric","Psychic","Ice","Dragon","Dark"];
+            // IV input order: HP, Atk, Def, SpA, SpD, Spe
+            var HIDDEN_ORDER = [0, 1, 2, 5, 3, 4];  // HP, Atk, Def, Spe, SpA, SpD
+            var SECRET_ORDER = [4, 3, 5, 2, 1, 0];  // SpD, SpA, Spe, Def, Atk, HP
+            function typeIdx(ivs, order) {
+                var bits = 0;
+                for (var i = 0; i < 6; i++) bits |= (ivs[order[i]] & 1) << i;
+                return Math.floor(bits * 15 / 63);
+            }
+            function hpType(ivs) { return TYPES[typeIdx(ivs, HIDDEN_ORDER)]; }
+            function spType(ivs) { return TYPES[typeIdx(ivs, SECRET_ORDER)]; }
+            var $in = $("#hp-wrapper [data-iv]");
+            function read() { return $in.map(function () { return Math.max(0, Math.min(31, parseInt(this.value, 10) || 0)); }).get(); }
+            function render() {
+                var ivs = read();
+                $("#hp-hidden").text(hpType(ivs));
+                $("#hp-secret").text(spType(ivs));
+            }
+            function bitsToIvs(idxBits, order) {  // all 31/30 patterns
+                var ivs = [31,31,31,31,31,31];
+                for (var i = 0; i < 6; i++) ivs[order[i]] = (idxBits >> i) & 1 ? 31 : 30;
+                return ivs;
+            }
+            function table() {
+                var move = $("#hp-move").val(), t = +$("#hp-type").val();
+                var order = move == "hidden" ? HIDDEN_ORDER : SECRET_ORDER;
+                var rows = [];
+                for (var b = 0; b < 64; b++) if (Math.floor(b * 15 / 63) == t) rows.push(b);
+                var h = "<tr><th>HP</th><th>Atk</th><th>Def</th><th>SpA</th><th>SpD</th><th>Spe</th></tr>";
+                rows.forEach(function (b) {
+                    var ivs = bitsToIvs(b, order);
+                    h += "<tr class='hp-ivs-cell' data-ivs='" + ivs.join(",") + "'>" + ivs.map(function (v) { return "<td>" + v + "</td>"; }).join("") + "</tr>";
+                });
+                $("#hp-table").html(h);
+            }
+            TYPES.forEach(function (n, i) { $("#hp-type").append($("<option>").val(i).text(n)); });
+            $in.on("input change", render);
+            $("#hp-move, #hp-type").on("change", table);
+            $("#hp-table").on("click", "tr[data-ivs]", function () {
+                var v = $(this).data("ivs").split(",");
+                $in.each(function (i) { this.value = v[i]; });
+                render();
+            });
+            render(); table();
+        })();
+        </script>
     </div>
 
     <div class="wrapper hide" id="settings-wrapper">
